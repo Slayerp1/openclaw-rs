@@ -19,8 +19,16 @@ openclaw-rs provides a high-performance Rust implementation of the OpenClaw AI a
 Before starting, ensure you have:
 
 - **Rust 1.85+** (2024 edition)
-- **Node.js 20+** (for building the web UI)
+- **Node.js 20+** (for building the web UI from source)
 - An API key from [Anthropic](https://console.anthropic.com/) or [OpenAI](https://platform.openai.com/)
+
+System dependencies for the agent sandbox:
+
+| Platform | Requirement |
+|----------|-------------|
+| Linux | `bubblewrap` (`bwrap`) |
+| macOS | Built-in `sandbox-exec` |
+| Windows | None (uses Job Objects) |
 
 ## Quick Path
 
@@ -33,7 +41,16 @@ openclaw onboard
 
 # 3. Run
 openclaw gateway run
+
+# 4. Verify
+openclaw status
+openclaw doctor
 ```
+
+The `onboard` wizard writes config to `~/.openclaw/openclaw.json` and stores
+provider API keys via the secrets module (`openclaw-core::secrets`,
+AES-256-GCM). The `doctor` command validates the resulting setup before you
+start the gateway.
 
 ## Next Steps
 

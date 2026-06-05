@@ -33,7 +33,7 @@ Before diving into compatibility details, here are the official resources:
 |----------|------|
 | GitHub | [github.com/neul-labs/openclaw-rs](https://github.com/neul-labs/openclaw-rs) |
 | Discord | [neullabs.com](https://neullabs.com) |
-| Documentation | [docs.neullabs.com/openclaw-rs](https://docs.neullabs.com/openclaw-rs) |
+| Documentation | [openclaw-rs.docs.neullabs.com](https://openclaw-rs.docs.neullabs.com/) |
 
 ---
 
