@@ -1,6 +1,6 @@
 site_name: OpenClaw Rust Core
 site_description: A Rust implementation of OpenClaw - the open-source AI agent framework by Neul Labs
-site_url: https://openclaw-rs.docs.neullabs.com/
+site_url: https://docs.neullabs.com/openclaw-rs/
 repo_url: https://github.com/neul-labs/openclaw-rs
 repo_name: neul-labs/openclaw-rs
 edit_uri: edit/main/documentation/docs/
