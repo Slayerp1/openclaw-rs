@@ -54,7 +54,7 @@ We want to express our sincere gratitude to:
 | Original OpenClaw | [github.com/openclaw/openclaw](https://github.com/openclaw/openclaw) |
 | This Project (openclaw-rs) | [github.com/neul-labs/openclaw-rs](https://github.com/neul-labs/openclaw-rs) |
 | Neul Labs | [neullabs.com](https://neullabs.com) |
-| Documentation | [openclaw-rs.docs.neullabs.com](https://openclaw-rs.docs.neullabs.com/) |
+| Documentation | [docs.neullabs.com/openclaw-rs](https://docs.neullabs.com/openclaw-rs/) |
 
 ---
 
