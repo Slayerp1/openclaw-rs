@@ -50,3 +50,18 @@ println!("{}", key); // Prints "[REDACTED]"
 ## License
 
 MIT License - see [LICENSE](../../LICENSE) for details.
+
+---
+
+## Part of the Neul Labs toolchain
+
+Part of [openclaw-rs](https://github.com/neul-labs/openclaw-rs) — a community Rust implementation of OpenClaw by [Neul Labs](https://www.neullabs.com). See the [full documentation](https://docs.neullabs.com/openclaw-rs/).
+
+Sibling projects in the OpenClaw cluster:
+
+| Project | Description |
+|---------|-------------|
+| [openclawMU](https://github.com/neul-labs/openclawMU) | Multi-tenant fork of OpenClaw with strict data isolation. |
+| [openclawOS](https://github.com/neul-labs/openclawOS) | OS-like architecture for self-hosted AI assistants. |
+| [ukkin](https://github.com/neul-labs/ukkin) | Create AI agents on your phone that automate your daily tasks. |
+

@@ -221,7 +221,22 @@ This is an independent implementation by Neul Labs. Provider integrations use of
 
 ## Links
 
-- [Original OpenClaw](https://github.com/openclaw/openclaw) - The original TypeScript project
+- [Marketing site](https://openclaw-rs.neullabs.com) - Product overview
 - [Documentation](https://docs.neullabs.com/openclaw-rs/) - Full documentation
+- [Original OpenClaw](https://github.com/openclaw/openclaw) - The original TypeScript project
 - [GitHub](https://github.com/neul-labs/openclaw-rs) - Source code
-- [Neul Labs](https://neullabs.com) - Organization
+- [Neul Labs](https://www.neullabs.com) - Organization
+
+---
+
+## Part of the Neul Labs toolchain
+
+`openclaw-rs` is part of the OpenClaw cluster at [Neul Labs](https://www.neullabs.com):
+
+| Project | Description |
+|---------|-------------|
+| [openclawMU](https://github.com/neul-labs/openclawMU) | Multi-tenant fork of OpenClaw with strict data isolation. |
+| [openclawOS](https://github.com/neul-labs/openclawOS) | OS-like architecture for self-hosted AI assistants. |
+| [ukkin](https://github.com/neul-labs/ukkin) | Create AI agents on your phone that automate your daily tasks. |
+
+Explore all projects at [neullabs.com](https://www.neullabs.com).
