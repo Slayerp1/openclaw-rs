@@ -19,7 +19,11 @@ pub struct SetupStatus {
     pub user_count: usize,
     /// Whether a bootstrap token is active.
     pub bootstrap_active: bool,
-    /// Bootstrap URL (only if bootstrap is active and not initialized).
+    /// Setup page URL (only if bootstrap is active and not initialized).
+    ///
+    /// Never contains the bootstrap token: this status is returned to
+    /// unauthenticated callers, and the token is only shown on the console of
+    /// the process that started the gateway.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub setup_url: Option<String>,
 }
@@ -141,9 +145,7 @@ impl BootstrapManager {
             .is_some_and(|t| Instant::now() < t.expires_at);
 
         let setup_url = if !initialized && bootstrap_active {
-            self.token
-                .as_ref()
-                .and_then(|t| base_url.map(|url| format!("{url}/setup?token={}", t.value)))
+            base_url.map(|url| format!("{url}/setup"))
         } else {
             None
         };
@@ -200,7 +202,10 @@ impl BootstrapManager {
             println!("│  OpenClaw Gateway Started                                │");
             println!("│                                                          │");
             println!("│  No admin user configured. Complete setup at:            │");
-            println!("│  {}/setup?token={}...", base_url, &token.value[..16]);
+            println!("│  {base_url}/setup");
+            println!("│                                                          │");
+            println!("│  Bootstrap token (keep it private, it grants admin):     │");
+            println!("│  {}", token.value);
             println!("│                                                          │");
             println!("│  Or via CLI:                                             │");
             println!("│  openclaw admin create --username admin --password ...   │");
@@ -395,6 +400,23 @@ mod tests {
         assert!(!status.initialized);
         assert!(status.bootstrap_active);
         assert!(status.setup_url.is_some());
+    }
+
+    #[test]
+    fn test_setup_status_does_not_expose_token() {
+        let temp_dir = TempDir::new().unwrap();
+        let store = UserStore::open(temp_dir.path()).unwrap();
+        let mut manager = BootstrapManager::new();
+
+        let token = manager.check_and_generate(&store).unwrap();
+        let status = manager.status(&store, Some("http://localhost:18789"));
+
+        assert_eq!(
+            status.setup_url.as_deref(),
+            Some("http://localhost:18789/setup")
+        );
+        let json = serde_json::to_string(&status).unwrap();
+        assert!(!json.contains(&token), "setup status leaked the token");
     }
 
     #[test]

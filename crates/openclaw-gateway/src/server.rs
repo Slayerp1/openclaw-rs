@@ -1587,4 +1587,71 @@ mod tests {
 
         assert!(gateway.is_ok());
     }
+
+    /// Build a gateway with auth enabled and no users, backed by `dir`.
+    fn uninitialized_gateway(dir: &std::path::Path) -> Gateway {
+        let config = GatewayConfig {
+            data_dir: dir.to_path_buf(),
+            ..GatewayConfig::default()
+        };
+        let store = Arc::new(EventStore::open(&dir.join("events")).unwrap());
+        let auth = Arc::new(AuthState::initialize(AuthConfig::default(), dir).unwrap());
+        GatewayBuilder::new()
+            .with_config(config)
+            .with_event_store(store)
+            .with_auth_state(auth)
+            .build()
+            .unwrap()
+    }
+
+    #[tokio::test]
+    async fn test_setup_status_rpc_does_not_leak_bootstrap_token() {
+        let temp_dir = tempfile::TempDir::new().unwrap();
+        let gateway = uninitialized_gateway(temp_dir.path());
+
+        let token = {
+            let state = gateway.state.read().await;
+            let mut bootstrap = state.auth.bootstrap.write().await;
+            bootstrap.check_and_generate(&state.auth.users).unwrap()
+        };
+
+        // setup.status is public, so call it without credentials.
+        let result = dispatch_rpc(&gateway.state, "setup.status", &serde_json::json!({}), None)
+            .await
+            .unwrap();
+        assert_eq!(result["initialized"], false);
+        assert_eq!(result["bootstrap_active"], true);
+        assert!(
+            !result.to_string().contains(&token),
+            "setup.status returned the bootstrap token"
+        );
+
+        // A caller without the token cannot complete setup.
+        let guess = dispatch_rpc(
+            &gateway.state,
+            "setup.init",
+            &serde_json::json!({
+                "bootstrap_token": "not-the-token",
+                "admin_username": "admin",
+                "admin_password": "correct-horse-battery",
+            }),
+            None,
+        )
+        .await;
+        assert!(guess.is_err());
+
+        // The operator, who has the token from the console, can.
+        let ok = dispatch_rpc(
+            &gateway.state,
+            "setup.init",
+            &serde_json::json!({
+                "bootstrap_token": token,
+                "admin_username": "admin",
+                "admin_password": "correct-horse-battery",
+            }),
+            None,
+        )
+        .await;
+        assert!(ok.is_ok());
+    }
 }
