@@ -516,14 +516,15 @@ async fn handle_socket(
             }
         };
 
-        // Check for events.subscribe to enable event streaming
-        if request.method == "events.subscribe" {
-            subscribed.store(true, std::sync::atomic::Ordering::Relaxed);
-        }
-
         let id = request.id.clone();
         let token_ref = auth_token.as_deref();
         let result = dispatch_rpc(&state, &request.method, &request.params, token_ref).await;
+
+        // Only start event streaming once events.subscribe has passed the
+        // auth and role checks in dispatch_rpc.
+        if starts_event_stream(&request.method, &result) {
+            subscribed.store(true, std::sync::atomic::Ordering::Relaxed);
+        }
 
         let response = match result {
             Ok(value) => RpcResponse::success(id, value),
@@ -548,6 +549,48 @@ async fn handle_socket(
     tracing::debug!("WebSocket connection closed");
 }
 
+/// Whether a WebSocket request should turn on the event stream.
+fn starts_event_stream(method: &str, result: &RpcResult) -> bool {
+    method == "events.subscribe" && result.is_ok()
+}
+
+/// Minimum role an authenticated caller needs for an RPC method.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum MethodAccess {
+    /// Any signed-in user (viewer and up).
+    View,
+    /// Users who can manage sessions (operator and up).
+    Manage,
+    /// Admins only.
+    Admin,
+}
+
+/// Classify an RPC method by the role it needs.
+///
+/// Methods not listed here need the admin role, so a new method is closed to
+/// viewers and operators until it is classified.
+fn method_access(method: &str) -> MethodAccess {
+    match method {
+        "auth.login" | "auth.logout" | "auth.refresh" | "auth.me" | "setup.status"
+        | "session.history" | "session.list" | "session.search" | "session.stats"
+        | "session.events" | "channels.list" | "channels.status" | "agent.list"
+        | "agent.status" | "agent.get" | "tools.list" | "system.health" | "system.version"
+        | "events.subscribe" => MethodAccess::View,
+        "session.create" | "session.message" | "session.end" | "channels.probe"
+        | "tools.execute" => MethodAccess::Manage,
+        _ => MethodAccess::Admin,
+    }
+}
+
+/// Check whether `role` may call a method with the given access level.
+const fn role_allows(role: UserRole, access: MethodAccess) -> bool {
+    match access {
+        MethodAccess::View => role.can_view(),
+        MethodAccess::Manage => role.can_manage_sessions(),
+        MethodAccess::Admin => role.is_admin(),
+    }
+}
+
 /// Dispatch RPC request to appropriate handler.
 async fn dispatch_rpc(
     state: &Arc<RwLock<GatewayState>>,
@@ -562,10 +605,17 @@ async fn dispatch_rpc(
         let token =
             auth_token.ok_or_else(|| (rpc::UNAUTHORIZED, "Authentication required".to_string()))?;
 
-        state_read
+        let claims = state_read
             .auth
             .validate_token(token)
             .map_err(|e| (rpc::UNAUTHORIZED, format!("Invalid token: {e}")))?;
+
+        if !role_allows(claims.role, method_access(method)) {
+            return Err((
+                rpc::FORBIDDEN,
+                format!("Role '{}' is not allowed to call {method}", claims.role),
+            ));
+        }
     }
 
     drop(state_read);
@@ -1586,5 +1636,165 @@ mod tests {
         let gateway = GatewayBuilder::new().with_event_store(store).build();
 
         assert!(gateway.is_ok());
+    }
+
+    /// Build a gateway with auth enabled, backed by `dir`.
+    fn auth_gateway(dir: &std::path::Path) -> Gateway {
+        let config = GatewayConfig {
+            data_dir: dir.to_path_buf(),
+            ..GatewayConfig::default()
+        };
+        let store = Arc::new(EventStore::open(&dir.join("events")).unwrap());
+        let auth = Arc::new(AuthState::initialize(AuthConfig::default(), dir).unwrap());
+        GatewayBuilder::new()
+            .with_config(config)
+            .with_event_store(store)
+            .with_auth_state(auth)
+            .build()
+            .unwrap()
+    }
+
+    /// Issue an access token for a user with `role`.
+    async fn token_for(gateway: &Gateway, role: UserRole) -> String {
+        let state = gateway.state.read().await;
+        let name = role.to_string();
+        state
+            .auth
+            .jwt
+            .create_token_pair(&format!("{name}-id"), &name, role)
+            .unwrap()
+            .access_token
+    }
+
+    /// Call `method` with `token` and return the error code, if any.
+    async fn call(gateway: &Gateway, method: &str, token: &str) -> Option<i32> {
+        let params = serde_json::json!({
+            "agent_id": "missing",
+            "session_key": "missing",
+            "message": "hi",
+            "channel_id": "missing",
+            "tool_name": "missing",
+            "user_id": "missing",
+        });
+        dispatch_rpc(&gateway.state, method, &params, Some(token))
+            .await
+            .err()
+            .map(|(code, _)| code)
+    }
+
+    const WRITE_METHODS: [&str; 5] = [
+        "session.create",
+        "session.message",
+        "session.end",
+        "channels.probe",
+        "tools.execute",
+    ];
+
+    const ADMIN_METHODS: [&str; 4] = ["users.list", "users.create", "users.update", "users.delete"];
+
+    const READ_METHODS: [&str; 8] = [
+        "auth.me",
+        "session.list",
+        "session.stats",
+        "channels.list",
+        "channels.status",
+        "agent.list",
+        "tools.list",
+        "events.subscribe",
+    ];
+
+    #[tokio::test]
+    async fn test_viewer_is_read_only() {
+        let temp_dir = tempfile::TempDir::new().unwrap();
+        let gateway = auth_gateway(temp_dir.path());
+        let viewer = token_for(&gateway, UserRole::Viewer).await;
+
+        for method in WRITE_METHODS.iter().chain(ADMIN_METHODS.iter()) {
+            assert_eq!(
+                call(&gateway, method, &viewer).await,
+                Some(rpc::FORBIDDEN),
+                "viewer was allowed to call {method}"
+            );
+        }
+        for method in READ_METHODS {
+            assert_ne!(
+                call(&gateway, method, &viewer).await,
+                Some(rpc::FORBIDDEN),
+                "viewer was refused {method}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn test_operator_can_manage_sessions_but_not_users() {
+        let temp_dir = tempfile::TempDir::new().unwrap();
+        let gateway = auth_gateway(temp_dir.path());
+        let operator = token_for(&gateway, UserRole::Operator).await;
+
+        for method in WRITE_METHODS.iter().chain(READ_METHODS.iter()) {
+            assert_ne!(
+                call(&gateway, method, &operator).await,
+                Some(rpc::FORBIDDEN),
+                "operator was refused {method}"
+            );
+        }
+        for method in ADMIN_METHODS {
+            assert_eq!(
+                call(&gateway, method, &operator).await,
+                Some(rpc::FORBIDDEN),
+                "operator was allowed to call {method}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn test_admin_can_call_everything() {
+        let temp_dir = tempfile::TempDir::new().unwrap();
+        let gateway = auth_gateway(temp_dir.path());
+        let admin = token_for(&gateway, UserRole::Admin).await;
+
+        for method in WRITE_METHODS
+            .iter()
+            .chain(READ_METHODS.iter())
+            .chain(ADMIN_METHODS.iter())
+        {
+            assert_ne!(
+                call(&gateway, method, &admin).await,
+                Some(rpc::FORBIDDEN),
+                "admin was refused {method}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn test_unclassified_methods_need_admin() {
+        let temp_dir = tempfile::TempDir::new().unwrap();
+        let gateway = auth_gateway(temp_dir.path());
+        let viewer = token_for(&gateway, UserRole::Viewer).await;
+        let operator = token_for(&gateway, UserRole::Operator).await;
+        let admin = token_for(&gateway, UserRole::Admin).await;
+
+        assert_eq!(
+            call(&gateway, "no.such", &viewer).await,
+            Some(rpc::FORBIDDEN)
+        );
+        assert_eq!(
+            call(&gateway, "no.such", &operator).await,
+            Some(rpc::FORBIDDEN)
+        );
+        assert_eq!(
+            call(&gateway, "no.such", &admin).await,
+            Some(rpc::METHOD_NOT_FOUND)
+        );
+    }
+
+    #[test]
+    fn test_event_stream_needs_successful_subscribe() {
+        let ok: RpcResult = Ok(serde_json::json!({}));
+        let denied: RpcResult = Err((rpc::UNAUTHORIZED, "Authentication required".to_string()));
+
+        assert!(starts_event_stream("events.subscribe", &ok));
+        assert!(!starts_event_stream("events.subscribe", &denied));
+        assert!(!starts_event_stream("session.list", &ok));
     }
 }
