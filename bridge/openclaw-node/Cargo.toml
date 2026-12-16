@@ -37,9 +37,9 @@ thiserror = { workspace = true }
 hex = "0.4"
 
 # Internal crates (version required for crates.io, path for local dev)
-openclaw-core = { version = "0.1.0", path = "../../crates/openclaw-core" }
-openclaw-providers = { version = "0.1.0", path = "../../crates/openclaw-providers" }
-openclaw-agents = { version = "0.1.0", path = "../../crates/openclaw-agents" }
+openclaw-core = { version = "0.1.1", path = "../../crates/openclaw-core" }
+openclaw-providers = { version = "0.1.1", path = "../../crates/openclaw-providers" }
+openclaw-agents = { version = "0.1.1", path = "../../crates/openclaw-agents" }
 
 [build-dependencies]
 napi-build = "2"

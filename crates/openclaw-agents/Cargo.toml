@@ -36,8 +36,8 @@ chrono = { workspace = true }
 tempfile = { workspace = true }
 
 # Internal (version required for crates.io, path for local dev)
-openclaw-core = { version = "0.1.0", path = "../openclaw-core" }
-openclaw-providers = { version = "0.1.0", path = "../openclaw-providers" }
+openclaw-core = { version = "0.1.1", path = "../openclaw-core" }
+openclaw-providers = { version = "0.1.1", path = "../openclaw-providers" }
 
 # Windows Job Objects for sandbox
 [target.'cfg(windows)'.dependencies]

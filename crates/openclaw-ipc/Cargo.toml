@@ -35,7 +35,7 @@ thiserror = { workspace = true }
 tracing = { workspace = true }
 
 # Internal (version required for crates.io, path for local dev)
-openclaw-core = { version = "0.1.0", path = "../openclaw-core" }
+openclaw-core = { version = "0.1.1", path = "../openclaw-core" }
 
 [dev-dependencies]
 tempfile = { workspace = true }

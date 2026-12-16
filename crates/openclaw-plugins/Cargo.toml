@@ -34,8 +34,8 @@ wasmtime = "29"
 libloading = "0.8"
 
 # Internal (version required for crates.io, path for local dev)
-openclaw-core = { version = "0.1.0", path = "../openclaw-core" }
-openclaw-ipc = { version = "0.1.0", path = "../openclaw-ipc" }
+openclaw-core = { version = "0.1.1", path = "../openclaw-core" }
+openclaw-ipc = { version = "0.1.1", path = "../openclaw-ipc" }
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["test-util", "macros"] }
