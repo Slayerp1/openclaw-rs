@@ -199,6 +199,22 @@ mod tests {
     }
 
     #[test]
+    fn remaining_budget_counts_characters_across_utf8_boundaries() {
+        let dir = tempfile::tempdir().unwrap();
+        write(dir.path(), AGENTS_FILE, "abc");
+        write(dir.path(), SOUL_FILE, "a🌍z");
+        let limits = BootstrapLimits {
+            max_chars: 10,
+            total_max_chars: 5,
+            user_max_chars: 10,
+        };
+        assert_eq!(
+            load_bootstrap_files(dir.path(), limits),
+            "## AGENTS.md\n\nabc\n\n## SOUL.md\n\na🌍\n\n[... SOUL.md truncated: kept 2 of 3 characters]"
+        );
+    }
+
+    #[test]
     fn the_total_cap_applies_across_files() {
         let dir = tempfile::tempdir().unwrap();
         write(dir.path(), AGENTS_FILE, &"a".repeat(8));
